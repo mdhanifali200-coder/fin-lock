@@ -1,0 +1,325 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Reusable Hardened Primitives
+    // ------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidImei(val) {
+      return val is string
+        && val.size() == 15
+        && val.matches('^[0-9]{15}$');
+    }
+
+    function isValidOptionalImei(val) {
+      return val is string
+        && val.size() <= 15
+        && val.matches('^([0-9]{15})?$');
+    }
+
+    function isValidPhone(val) {
+      return val is string
+        && val.size() >= 6
+        && val.size() <= 24
+        && val.matches('^[0-9+\\-\\s]{6,24}$');
+    }
+
+    function isValidOptionalPhone(val) {
+      return val is string
+        && val.size() <= 24
+        && val.matches('^([0-9+\\-\\s]{6,24})?$');
+    }
+
+    function isValidDateStr(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidRecoveryKey(val) {
+      return val is string
+        && val.size() == 19
+        && val.matches('^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$');
+    }
+
+    function isValidDeviceStatus(val) {
+      return val is string
+        && val in ['pending_enrollment', 'active', 'grace', 'locked', 'released'];
+    }
+
+    function isValidPaymentMethod(val) {
+      return val is string
+        && val in ['bkash', 'nagad', 'rocket', 'cash', 'bank'];
+    }
+
+    function isValidEventAction(val) {
+      return val is string
+        && val in [
+          'enrolled',
+          'locked',
+          'unlocked',
+          'grace_started',
+          'reminder_sent',
+          'payment_recorded',
+          'released',
+          'policy_updated',
+          'recovery_key_rotated'
+        ];
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints (called on BOTH create and update)
+    // ------------------------------------------------------------------
+    function isValidDevice(data) {
+      return data.keys().hasAll([
+          'ownerId', 'imei1', 'imei2', 'brand', 'model',
+          'customerName', 'customerPhone', 'customerNid',
+          'retailPrice', 'downPayment', 'financedAmount',
+          'totalInstallments', 'paidInstallments', 'installmentAmount',
+          'paidAmount', 'remainingBalance', 'nextDueDate',
+          'status', 'lockReason', 'lockMessage', 'recoveryKey',
+          'simSerial', 'factoryResetBlocked', 'usbDebugBlocked',
+          'simSwapAlert', 'uninstallProtected', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'imei1', 'imei2', 'brand', 'model',
+          'customerName', 'customerPhone', 'customerNid',
+          'retailPrice', 'downPayment', 'financedAmount',
+          'totalInstallments', 'paidInstallments', 'installmentAmount',
+          'paidAmount', 'remainingBalance', 'nextDueDate',
+          'status', 'lockReason', 'lockMessage', 'recoveryKey',
+          'simSerial', 'factoryResetBlocked', 'usbDebugBlocked',
+          'simSwapAlert', 'uninstallProtected', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidImei(data.imei1)
+        && isValidOptionalImei(data.imei2)
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 40
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 80
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && isValidPhone(data.customerPhone)
+        && data.customerNid is string && data.customerNid.size() <= 32
+        && data.retailPrice is number && data.retailPrice > 0 && data.retailPrice <= 5000000
+        && data.downPayment is number && data.downPayment >= 0 && data.downPayment <= data.retailPrice
+        && data.financedAmount is number && data.financedAmount >= 0 && data.financedAmount <= data.retailPrice
+        && data.totalInstallments is number && data.totalInstallments >= 1 && data.totalInstallments <= 60
+        && data.paidInstallments is number && data.paidInstallments >= 0 && data.paidInstallments <= data.totalInstallments
+        && data.installmentAmount is number && data.installmentAmount >= 0 && data.installmentAmount <= 5000000
+        && data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= 5000000
+        && data.remainingBalance is number && data.remainingBalance >= 0 && data.remainingBalance <= 5000000
+        && isValidDateStr(data.nextDueDate)
+        && isValidDeviceStatus(data.status)
+        && data.lockReason is string && data.lockReason.size() <= 160
+        && data.lockMessage is string && data.lockMessage.size() <= 300
+        && isValidRecoveryKey(data.recoveryKey)
+        && data.simSerial is string && data.simSerial.size() <= 32
+        && data.factoryResetBlocked is bool
+        && data.usbDebugBlocked is bool
+        && data.simSwapAlert is bool
+        && data.uninstallProtected is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+          'ownerId', 'deviceId', 'imei1', 'customerName',
+          'amount', 'method', 'reference', 'installmentNumber', 'paidAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'deviceId', 'imei1', 'customerName',
+          'amount', 'method', 'reference', 'installmentNumber', 'paidAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.deviceId)
+        && isValidImei(data.imei1)
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && data.amount is number && data.amount > 0 && data.amount <= 5000000
+        && isValidPaymentMethod(data.method)
+        && data.reference is string && data.reference.size() <= 64
+        && data.installmentNumber is number && data.installmentNumber >= 1 && data.installmentNumber <= 60
+        && data.paidAt is timestamp;
+    }
+
+    function isValidLockEvent(data) {
+      return data.keys().hasAll([
+          'ownerId', 'deviceId', 'imei1', 'action', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'deviceId', 'imei1', 'action', 'note', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.deviceId)
+        && isValidImei(data.imei1)
+        && isValidEventAction(data.action)
+        && data.note is string && data.note.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function isValidShopProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'shopName', 'helplinePhone', 'bkashNumber',
+          'nagadNumber', 'defaultLockMessage', 'currencySymbol', 'language', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'shopName', 'helplinePhone', 'bkashNumber',
+          'nagadNumber', 'defaultLockMessage', 'currencySymbol', 'language', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.shopName is string && data.shopName.size() >= 2 && data.shopName.size() <= 80
+        && isValidPhone(data.helplinePhone)
+        && isValidOptionalPhone(data.bkashNumber)
+        && isValidOptionalPhone(data.nagadNumber)
+        && data.defaultLockMessage is string && data.defaultLockMessage.size() <= 300
+        && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 8
+        && data.language is string && data.language in ['en', 'bn']
+        && data.updatedAt is timestamp;
+    }
+
+    function ownsDeviceAfter(deviceId) {
+      return existsAfter(/databases/$(database)/documents/devices/$(deviceId))
+        && getAfter(/databases/$(database)/documents/devices/$(deviceId)).data.ownerId == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------
+    // /devices/{deviceId}
+    // ------------------------------------------------------------------
+    match /devices/{deviceId} {
+      allow get: if isSignedIn()
+        && isValidId(deviceId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(deviceId)
+        && isValidDevice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(deviceId)
+        && isValidDevice(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().imei1 == existing().imei1
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'released'
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lockReason', 'lockMessage', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['paidInstallments', 'paidAmount', 'remainingBalance', 'nextDueDate', 'status', 'lockReason', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['factoryResetBlocked', 'usbDebugBlocked', 'simSwapAlert', 'uninstallProtected', 'simSerial', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['recoveryKey', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['lockMessage', 'updatedAt'])
+        );
+
+      allow delete: if isVerified()
+        && isValidId(deviceId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------
+    // /payments/{paymentId} — Immutable Ledger
+    // ------------------------------------------------------------------
+    match /payments/{paymentId} {
+      allow get: if isSignedIn()
+        && isValidId(paymentId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().paidAt == request.time
+        && ownsDeviceAfter(incoming().deviceId);
+
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // /lockEvents/{eventId} — Immutable Audit Trail
+    // ------------------------------------------------------------------
+    match /lockEvents/{eventId} {
+      allow get: if isSignedIn()
+        && isValidId(eventId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(eventId)
+        && isValidLockEvent(incoming())
+        && incoming().createdAt == request.time
+        && ownsDeviceAfter(incoming().deviceId);
+
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // /shopProfiles/{userId} — Private Merchant Branding Settings
+    // ------------------------------------------------------------------
+    match /shopProfiles/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && userId == request.auth.uid;
+
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidShopProfile(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidShopProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'shopName', 'helplinePhone', 'bkashNumber', 'nagadNumber',
+          'defaultLockMessage', 'currencySymbol', 'language', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

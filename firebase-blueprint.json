@@ -1,0 +1,377 @@
+{
+  "entities": {
+    "Device": {
+      "title": "Device",
+      "description": "A financed mobile handset enrolled in the IMEI financial lock system.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the merchant owning this device record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "imei1": {
+          "type": "string",
+          "description": "Primary 15-digit handset IMEI number (Luhn validated).",
+          "minLength": 15,
+          "maxLength": 15,
+          "pattern": "^[0-9]{15}$"
+        },
+        "imei2": {
+          "type": "string",
+          "description": "Optional secondary 15-digit IMEI number or empty string.",
+          "maxLength": 15,
+          "pattern": "^([0-9]{15})?$"
+        },
+        "brand": {
+          "type": "string",
+          "description": "Smartphone manufacturer brand name.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "model": {
+          "type": "string",
+          "description": "Smartphone model name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Full name of the financing customer.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Customer primary mobile phone number.",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^[0-9+\\-\\s]{6,24}$"
+        },
+        "customerNid": {
+          "type": "string",
+          "description": "Optional customer national ID reference.",
+          "maxLength": 32
+        },
+        "retailPrice": {
+          "type": "number",
+          "description": "Full handset retail price."
+        },
+        "downPayment": {
+          "type": "number",
+          "description": "Initial upfront payment collected at enrollment."
+        },
+        "financedAmount": {
+          "type": "number",
+          "description": "Principal financed after down payment."
+        },
+        "totalInstallments": {
+          "type": "number",
+          "description": "Total number of scheduled installments."
+        },
+        "paidInstallments": {
+          "type": "number",
+          "description": "Count of installments settled so far."
+        },
+        "installmentAmount": {
+          "type": "number",
+          "description": "Amount per installment."
+        },
+        "paidAmount": {
+          "type": "number",
+          "description": "Total installment amount collected (excluding down payment)."
+        },
+        "remainingBalance": {
+          "type": "number",
+          "description": "Remaining unpaid balance."
+        },
+        "nextDueDate": {
+          "type": "string",
+          "description": "Next installment due date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Current lock and financing lifecycle state.",
+          "enum": ["pending_enrollment", "active", "grace", "locked", "released"]
+        },
+        "lockReason": {
+          "type": "string",
+          "description": "Short reason describing why the device is currently locked.",
+          "maxLength": 160
+        },
+        "lockMessage": {
+          "type": "string",
+          "description": "Custom lock screen message shown to the customer.",
+          "maxLength": 300
+        },
+        "recoveryKey": {
+          "type": "string",
+          "description": "BitLocker-style 16-character offline recovery key formatted XXXX-XXXX-XXXX-XXXX.",
+          "minLength": 19,
+          "maxLength": 19,
+          "pattern": "^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "simSerial": {
+          "type": "string",
+          "description": "Optional bound SIM ICCID or carrier tag.",
+          "maxLength": 32
+        },
+        "factoryResetBlocked": {
+          "type": "boolean",
+          "description": "Whether factory reset protection policy is active."
+        },
+        "usbDebugBlocked": {
+          "type": "boolean",
+          "description": "Whether ADB / USB debugging policy is disabled."
+        },
+        "simSwapAlert": {
+          "type": "boolean",
+          "description": "Whether replacing the SIM triggers an alert or lock."
+        },
+        "uninstallProtected": {
+          "type": "boolean",
+          "description": "Whether the Device Policy Controller app cannot be removed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "imei1",
+        "imei2",
+        "brand",
+        "model",
+        "customerName",
+        "customerPhone",
+        "customerNid",
+        "retailPrice",
+        "downPayment",
+        "financedAmount",
+        "totalInstallments",
+        "paidInstallments",
+        "installmentAmount",
+        "paidAmount",
+        "remainingBalance",
+        "nextDueDate",
+        "status",
+        "lockReason",
+        "lockMessage",
+        "recoveryKey",
+        "simSerial",
+        "factoryResetBlocked",
+        "usbDebugBlocked",
+        "simSwapAlert",
+        "uninstallProtected",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "An immutable EMI installment payment recorded against a device.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "imei1": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 15,
+          "pattern": "^[0-9]{15}$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "amount": {
+          "type": "number"
+        },
+        "method": {
+          "type": "string",
+          "enum": ["bkash", "nagad", "rocket", "cash", "bank"]
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "installmentNumber": {
+          "type": "number"
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "deviceId",
+        "imei1",
+        "customerName",
+        "amount",
+        "method",
+        "reference",
+        "installmentNumber",
+        "paidAt"
+      ]
+    },
+    "LockEvent": {
+      "title": "LockEvent",
+      "description": "An immutable audit trail entry for device enrollment, locking, unlocking, payments, and policy updates.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "imei1": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 15,
+          "pattern": "^[0-9]{15}$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "enrolled",
+            "locked",
+            "unlocked",
+            "grace_started",
+            "reminder_sent",
+            "payment_recorded",
+            "released",
+            "policy_updated",
+            "recovery_key_rotated"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "deviceId",
+        "imei1",
+        "action",
+        "note",
+        "createdAt"
+      ]
+    },
+    "ShopProfile": {
+      "title": "ShopProfile",
+      "description": "Merchant configuration displayed on customer locked handset screens.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shopName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "helplinePhone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^[0-9+\\-\\s]{6,24}$"
+        },
+        "bkashNumber": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^([0-9+\\-\\s]{6,24})?$"
+        },
+        "nagadNumber": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^([0-9+\\-\\s]{6,24})?$"
+        },
+        "defaultLockMessage": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "currencySymbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "bn"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "shopName",
+        "helplinePhone",
+        "bkashNumber",
+        "nagadNumber",
+        "defaultLockMessage",
+        "currencySymbol",
+        "language",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/Device" },
+      "description": "Merchant-owned financed handsets with IMEI, EMI schedule, lock state, recovery key, and DPC policy settings."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Immutable installment payment records linked to merchant-owned devices."
+    },
+    "/lockEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/LockEvent" },
+      "description": "Immutable audit trail entries for device lock, unlock, enrollment, and policy operations."
+    },
+    "/shopProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/ShopProfile" },
+      "description": "Merchant shop branding and mobile payment instructions shown on locked customer devices."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "LockFin",
+  "description": "Mobile financial lock and IMEI EMI management system with Android Enterprise QR provisioning, BitLocker-style offline recovery keys, installment ledgers, and live locked phone screen simulation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
